@@ -31,7 +31,9 @@
   .scroll { overflow-x:auto; }
   table { border-collapse:collapse; font-size:14px; min-width:100%; }
   td { border-bottom:1px solid var(--line); padding:6px 8px; vertical-align:top; white-space:pre-line; }
-  td:first-child { font-weight:600; white-space:nowrap; }
+  td { min-width:4.5em; }
+  td:first-child { font-weight:600; }
+  td:last-child { min-width:10em; }
   #tabs { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
   #tabs a { flex:1; text-align:center; padding:12px 0; color:var(--mute); text-decoration:none; font-size:15px; }
   #tabs a.on { color:var(--accent); font-weight:600; }
@@ -47,7 +49,7 @@
 <nav id="tabs"></nav>
 <script>
 // 換成 Apps Script 部署後拿到的網址
-const API = 'https://script.google.com/macros/s/REPLACE_ME/exec';
+const API = 'https://script.google.com/macros/s/AKfycbwM2lfg43AnZQEQHBTNEB-8KVKj8sLqUL-adCUT7o1ierVX2zJtNR9e8E0aAMCFmnvW/exec';
 const DAY = /^\d{1,2}-\d{1,2}$/;       // 每日分頁名稱：12-25、1-4…
 const HIDE = ['總覽', '行程表'];       // 內容與每日分頁重複，不另開頁
 const DAY_SKIP = ['日期', '住宿', '人數']; // 已顯示在卡片標題
