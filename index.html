@@ -51,11 +51,14 @@
   dd { margin:2px 0 0; white-space:pre-line; overflow-wrap:anywhere; }
   a { color:var(--accent); }
   p.note { margin:6px 0; white-space:pre-line; overflow-wrap:anywhere; color:var(--mute); font-size:14px; }
-  .scroll { overflow-x:auto; }
-  table { border-collapse:collapse; font-size:14px; min-width:100%; }
-  td { border-bottom:1px solid var(--line); padding:7px 8px; vertical-align:top; white-space:pre-line; min-width:4.5em; }
-  td:first-child { font-weight:600; }
-  td:last-child { min-width:10em; }
+  .cards { display:grid; gap:8px; margin:4px 0 8px; }
+  .card { background:rgba(255,255,255,.65); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .card.total { background:var(--today); border-color:var(--accent); }
+  .card .ttl { font-weight:600; font-size:16px; margin-bottom:4px; }
+  dl.kv { display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; margin:0; }
+  dl.kv dt { margin:0; font-weight:400; letter-spacing:0; font-size:13px; color:var(--mute); }
+  dl.kv dd { margin:0; font-size:15px; font-variant-numeric:tabular-nums; }
+  p.note b { color:var(--ink); }
   #tabs { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--glass); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
   #tabs a { flex:1; text-align:center; padding:14px 0; color:var(--mute); text-decoration:none; font-size:15px; }
   #tabs a.on { color:var(--accent); font-weight:600; box-shadow:inset 0 2px 0 var(--accent); }
@@ -104,17 +107,35 @@ function dayView(sheets) {
   });
 }
 
-// 通用分頁：單一儲存格的列當小標／說明，其他列連續組成表格
+// 通用分頁（手機友善）：
+// - 只有一格的列 → 小標題／說明
+// - 表頭列（≥3 格、下一列有純數字）之後的每一列 → 一張小卡，欄位用「表頭：值」排列
+// - 其他多格列（表頭前的匯率、標題附註）→ 說明段落
+const isNum = c => /^[\d,.¥$NT（）()\s—-]+$/.test(c.trim()) && /\d/.test(c);
+const filled = r => r.filter(c => c.trim());
 function sheetView(sh) {
-  const s = el('section'); let table;
-  trim(sh.rows).forEach(r => {
-    const cells = r.filter(c => c.trim());
+  const s = el('section'); let head = null, list = null;
+  const rows = trim(sh.rows);
+  rows.forEach((r, i) => {
+    const cells = filled(r), next = rows[i + 1] || [];
     if (cells.length === 1) {
-      table = null;
+      head = null;
       s.append(cells[0].length < 30 ? el('h3', '', cells[0]) : el('p', 'note', ...linkify(cells[0])));
+    } else if (!head && cells.length >= 3 && !cells.some(isNum) && filled(next).length >= 3 && next.some(isNum)) {
+      head = r; list = el('div', 'cards'); s.append(list);
+    } else if (!head) {
+      s.append(el('p', 'note', el('b', '', cells[0]), ...cells.slice(1).flatMap(c => ['\n', ...linkify(c)])));
     } else {
-      if (!table) { table = el('table'); s.append(el('div', 'scroll', table)); }
-      table.append(el('tr', '', ...r.map(c => el('td', '', ...linkify(c)))));
+      const arrow = head[1] === '→', skip = new Set([0]);
+      let title = r[0];
+      if (arrow) { skip.add(1).add(2); title = r[1] === '→' ? `${r[0]} → ${r[2]}` : [r[0], r[1]].filter(Boolean).join('　'); }
+      const kv = el('dl', 'kv');
+      r.forEach((c, j) => {
+        if (skip.has(j) || !c.trim()) return;
+        const label = (head[j] || '').trim();
+        kv.append(el('dt', '', label === '→' ? '' : label), el('dd', '', ...linkify(c)));
+      });
+      list.append(el('div', /計|核對/.test(title) ? 'card total' : 'card', el('div', 'ttl', title), kv));
     }
   });
   return [s];
