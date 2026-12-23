@@ -51,6 +51,23 @@
   dd { margin:2px 0 0; white-space:pre-line; overflow-wrap:anywhere; }
   a { color:var(--accent); }
   p.note { margin:6px 0; white-space:pre-line; overflow-wrap:anywhere; color:var(--mute); font-size:14px; }
+  .vers { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 4px; }
+  .vers button { font:inherit; font-size:13px; padding:4px 12px; border-radius:999px; border:1px solid var(--accent); background:transparent; color:var(--accent); cursor:pointer; }
+  .vers button.on { background:var(--accent); color:#fff; }
+  ol.tl { list-style:none; margin:10px 0 4px; padding:0; }
+  ol.tl li { display:grid; grid-template-columns:4.6em 1fr; gap:10px; }
+  ol.tl time { font-size:13px; font-weight:600; color:var(--accent); font-variant-numeric:tabular-nums; padding-top:2px; overflow-wrap:anywhere; }
+  ol.tl .body { position:relative; border-left:2px solid rgba(31,127,174,.25); padding:0 0 14px 14px; }
+  ol.tl li:last-child .body { border-left-color:transparent; }
+  ol.tl .body::before { content:""; position:absolute; left:-6px; top:6px; width:10px; height:10px; border-radius:50%; background:#fff; border:2px solid var(--accent); }
+  ol.tl .where { font-weight:600; }
+  ol.tl .dur { font-size:13px; color:var(--mute); }
+  ol.tl .tip { font-size:13px; margin-top:2px; overflow-wrap:anywhere; }
+  .badge { display:inline-block; margin-left:6px; padding:0 7px; border-radius:999px; font:600 11px/1.7 system-ui, sans-serif; background:var(--mute); color:#fff; vertical-align:1px; }
+  .badge.hard { background:#c8453b; }
+  .map { margin:6px 0 4px; }
+  .map iframe { display:block; width:100%; height:260px; border:0; border-radius:12px; background:var(--line); }
+  .navbtn { display:inline-block; margin-top:8px; padding:6px 14px; border-radius:999px; background:var(--accent); color:#fff !important; text-decoration:none; font-size:14px; }
   .cards { display:grid; gap:8px; margin:4px 0 8px; }
   .card { background:rgba(255,255,255,.65); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
   .card.total { background:var(--today); border-color:var(--accent); }
@@ -90,15 +107,94 @@ const trim = rows => rows.map(r => { r = [...r]; while (r.length && !r.at(-1).tr
 
 let data, tabs;
 
+// 行程文字 → Google 地圖查詢字。由上往下比對，先中先用，所以較精確的關鍵字放前面。
+// 沒對到的列（午餐、退房…）照樣顯示在時間軸，只是不上地圖；新地點加一行即可。
+const PLACES = [
+  ['シティラローレンス', '札幌市豊平区中の島1条3丁目6-18'], ['City Petrushka', '札幌市白石区菊水1条1丁目3-14'],
+  ['Zabo Hills', '札幌市中央区南6条東1丁目'], ['Eki chika inn', '小樽駅'], ['Swiss Inn', 'Swiss Inn Sapporo'],
+  ['新千歲', '新千歳空港'], ['CTS', '新千歳空港'], ['租車', '新千歳空港'], ['還車', '新千歳空港'],
+  ['二條市場', '二条市場 札幌'], ['北海道神宮', '北海道神宮'], ['白色戀人', '白い恋人パーク'],
+  ['狸小路', '狸小路商店街'], ['大通', '大通公園 札幌'], ['藻岩山', 'もいわ山ロープウェイ 山麓駅'],
+  ['精靈露台', 'ニングルテラス'], ['起司工房', '富良野チーズ工房'], ['富良野', '富良野チーズ工房'],
+  ['白鬚瀑布', '白ひげの滝'], ['青池', '白金青い池'], ['旭山動物園', '旭山動物園'], ['企鵝', '旭山動物園'], ['旭川', '旭川駅'],
+  ['SOTORENT', 'SOTORENT 手稲駅前店'], ['手稻', 'サッポロテイネ スキー場'], ['手稲', 'サッポロテイネ スキー場'],
+  ['札幌國際', '札幌国際スキー場'], ['Kiroro', 'キロロリゾート'],
+  ['小樽運河', '小樽運河'], ['堺町通', '堺町通り 小樽'], ['天狗山', '小樽天狗山ロープウェイ'], ['登別', '登別地獄谷'],
+];
+const place = t => (PLACES.find(([k]) => t.includes(k)) || [])[1];
+const HARD = '【硬時間】';
+const isStop = r => !!((r[2] || '').trim() || (r[3] || '').trim() || /\d|【|晚上|早上|中午|下午|傍晚/.test(r[0]));
+// 「【A版 精靈露台】15:30」→ 版本 A版、標籤「A版 精靈露台」、時間 15:30；「【備案】06:30」只當徽章
+function parseStop(r) {
+  const m = r[0].match(/^【([^】]+)】\s*(.*)$/);
+  const tag = m ? m[1] : '', key = tag.split(/\s/)[0];
+  const ver = /版$|^大雪備案$/.test(key) ? key : '';
+  return { ver, tag, badge: ver ? '' : tag, time: m ? m[2] : r[0], where: r[1] || '', stay: r[2] || '', note: r[3] || '' };
+}
+
+function mapBlock(points) {
+  if (!points.length) return [];
+  const enc = encodeURIComponent, [first, ...rest] = points;
+  const src = rest.length
+    ? `https://maps.google.com/maps?saddr=${enc(first)}&daddr=${rest.map(enc).join('+to:')}&output=embed`
+    : `https://maps.google.com/maps?q=${enc(first)}&output=embed`;
+  const nav = new URL('https://www.google.com/maps/dir/');
+  nav.search = new URLSearchParams({ api: 1, origin: first, destination: points.at(-1), waypoints: points.slice(1, -1).join('|'), travelmode: 'driving' });
+  const f = el('iframe'); f.src = src; f.loading = 'lazy'; f.title = '路線圖'; f.referrerPolicy = 'no-referrer-when-downgrade';
+  const a = el('a', 'navbtn', '在 Google Maps 開啟導航'); a.href = nav; a.target = '_blank'; a.rel = 'noopener';
+  return [el('div', 'map', f, a)];
+}
+
 function dayView(sheets) {
   const md = `${new Date().getMonth() + 1}/${new Date().getDate()}`;
+  let prevStay;
   return sheets.map((sh, i) => {
-    const d = {}, order = [];
-    trim(sh.rows).forEach(([k, v = '']) => { k = k.trim(); d[k] = v; order.push(k); });
+    const d = {}, order = [], stops = [];
+    let inTL = false;
+    trim(sh.rows).forEach(r => {
+      if (r[0].startsWith('出發') && r[1] === '去哪裡') return inTL = true;
+      if (inTL && isStop(r)) return stops.push(parseStop(r));
+      inTL = false;
+      const k = r[0].trim(); d[k] = r[1] || ''; order.push(k);
+    });
     const date = d['日期'] || sh.name, isToday = date.startsWith(md + ' ');
+    const startAt = prevStay, endAt = place(d['住宿'] || '');
+    prevStay = endAt || prevStay;
+
     const s = el('section', isToday ? 'today' : '', el('h2', '', date),
       el('div', 'stay', [d['住宿'], d['人數']].filter(Boolean).join('・')));
     s.id = 'd' + i;
+    const vers = [...new Map(stops.filter(x => x.ver).map(x => [x.ver, x.tag])).entries()]; // [版本, 第一次出現的完整標籤]
+    const body = el('div');
+    const draw = ver => {
+      const shown = stops.filter(x => !x.ver || x.ver === ver);
+      const tl = el('ol', 'tl', ...shown.map(x => {
+        const hard = [x.time, x.stay, x.note].some(t => t.includes(HARD));
+        const clean = t => t.replaceAll(HARD, '').replace(/^；|；$/g, '').trim();
+        const head = el('div', 'where', x.where);
+        if (hard) head.append(el('span', 'badge hard', '硬時間'));
+        if (x.badge) head.append(el('span', 'badge', x.badge));
+        const b = el('div', 'body', head);
+        if (clean(x.stay) && clean(x.stay) !== '—') b.append(el('div', 'dur', clean(x.stay)));
+        if (clean(x.note)) b.append(el('div', 'tip', ...linkify(clean(x.note))));
+        return el('li', '', el('time', '', clean(x.time)), b);
+      }));
+      const pts = [startAt, ...shown.map(x => place(x.where)), endAt].filter(Boolean)
+        .filter((p, j, a) => p !== a[j - 1]); // 去掉連續重複（出發往 X → 抵達 X）
+      body.replaceChildren(...(stops.length ? [tl] : []), ...mapBlock(pts));
+    };
+    if (vers.length) {
+      const bar = el('div', 'vers', ...vers.map(([v, label]) => {
+        const b = el('button', '', label); b.type = 'button';
+        b.onclick = () => { bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(v); };
+        return b;
+      }));
+      bar.firstChild.classList.add('on');
+      s.append(bar);
+    }
+    draw(vers[0]?.[0]);
+    s.append(body);
+
     const dl = el('dl');
     order.filter(k => !DAY_SKIP.includes(k) && d[k]).forEach(k =>
       dl.append(el('dt', '', k), el('dd', '', ...linkify(d[k].replace(/^\S+：\n/, '')))));
