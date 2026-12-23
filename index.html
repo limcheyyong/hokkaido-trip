@@ -2,65 +2,130 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>北海道行程</title>
 <style>
-  :root { --bg:#f4f6f8; --card:#fff; --ink:#1d2430; --mute:#6b7685; --accent:#2f6fde; --today:#fff4d6; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#12161c; --card:#1c222b; --ink:#e6ebf2; --mute:#8c97a6; --accent:#6d9cff; --today:#3a3220; } }
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#1d2430; --mute:#6b7685; --line:#e3e7ec; --accent:#2f6fde; --today:#fff4d6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12161c; --card:#1c222b; --ink:#e6ebf2; --mute:#8c97a6; --line:#2b333e; --accent:#6d9cff; --today:#3a3220; } }
   * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.55 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background:var(--bg); color:var(--ink); }
-  header { position:sticky; top:0; z-index:1; background:var(--bg); padding:12px max(16px, calc(50% - 344px)) 8px; }
+  body { margin:0; font:16px/1.55 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background:var(--bg); color:var(--ink); padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  .wrap { max-width:720px; margin:0 auto; padding:0 16px; }
+  header { position:sticky; top:0; z-index:1; background:var(--bg); padding:12px 0 8px; }
   h1 { margin:0 0 8px; font-size:20px; }
-  nav { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
-  nav a { flex:none; padding:4px 10px; border-radius:999px; background:var(--card); color:var(--ink); text-decoration:none; font-size:14px; }
-  nav a.today { background:var(--accent); color:#fff; }
-  main { padding:8px 16px 40px; max-width:720px; margin:0 auto; }
-  section { background:var(--card); border-radius:12px; padding:14px 16px; margin:12px 0; scroll-margin-top:90px; }
+  #chips { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
+  #chips:empty { display:none; }
+  #chips a { flex:none; padding:4px 10px; border-radius:999px; background:var(--card); color:var(--ink); text-decoration:none; font-size:14px; }
+  #chips a.today { background:var(--accent); color:#fff; }
+  #status { color:var(--mute); font-size:13px; }
+  section { background:var(--card); border-radius:12px; padding:14px 16px; margin:12px 0; scroll-margin-top:100px; }
   section.today { background:var(--today); }
   h2 { margin:0 0 4px; font-size:18px; }
+  h3 { margin:16px 0 6px; font-size:15px; }
+  h3:first-child { margin-top:0; }
   .stay { color:var(--mute); font-size:14px; margin-bottom:8px; }
   dt { font-weight:600; font-size:13px; color:var(--mute); margin-top:8px; }
-  dd { margin:2px 0 0; white-space:pre-line; }
-  #status { color:var(--mute); font-size:13px; }
+  dd { margin:2px 0 0; white-space:pre-line; overflow-wrap:anywhere; }
+  a { color:var(--accent); }
+  p.note { margin:6px 0; white-space:pre-line; overflow-wrap:anywhere; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; font-size:14px; min-width:100%; }
+  td { border-bottom:1px solid var(--line); padding:6px 8px; vertical-align:top; white-space:pre-line; }
+  td:first-child { font-weight:600; white-space:nowrap; }
+  #tabs { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  #tabs a { flex:1; text-align:center; padding:12px 0; color:var(--mute); text-decoration:none; font-size:15px; }
+  #tabs a.on { color:var(--accent); font-weight:600; }
 </style>
 </head>
 <body>
-<header>
+<header class="wrap">
   <h1>北海道 12/25 – 1/4</h1>
-  <nav id="nav"></nav>
+  <nav id="chips"></nav>
   <div id="status">載入中…</div>
 </header>
-<main id="days"></main>
+<main class="wrap" id="view"></main>
+<nav id="tabs"></nav>
 <script>
 // 換成 Apps Script 部署後拿到的網址
-const API = 'https://script.google.com/macros/s/AKfycbwPa14H3-Z8yR1wmCLteJ_YicLypPGa6zK3UeHf7rSRTPQTeDksiNrTi8UU9U7wVocx/exec';
-const SHOW = ['行程', '景點', '入住/退房', '金額']; // 卡片內顯示的欄位，依序
+const API = 'https://script.google.com/macros/s/REPLACE_ME/exec';
+const DAY = /^\d{1,2}-\d{1,2}$/;       // 每日分頁名稱：12-25、1-4…
+const HIDE = ['總覽', '行程表'];       // 內容與每日分頁重複，不另開頁
+const DAY_SKIP = ['日期', '住宿', '人數']; // 已顯示在卡片標題
 
 const $ = id => document.getElementById(id);
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+// 文字轉節點，網址變成可點連結（用 textContent，不吃 HTML）
+const linkify = s => s.split(/(https?:\/\/\S+)/).map((p, i) => {
+  if (i % 2 === 0) return p;
+  const a = el('a', '', p); a.href = p; a.target = '_blank'; a.rel = 'noopener'; return a;
+});
+const trim = rows => rows.map(r => { r = [...r]; while (r.length && !r.at(-1).trim()) r.pop(); return r; }).filter(r => r.length);
 
-function render({ updated, days }, note) {
-  $('nav').replaceChildren(); $('days').replaceChildren();
+let data, tabs;
+
+function dayView(sheets) {
   const md = `${new Date().getMonth() + 1}/${new Date().getDate()}`;
-  days.forEach((d, i) => {
-    const date = d['日期'] || '', id = 'd' + i, isToday = date.startsWith(md + ' ');
-    const a = el('a', date.split(' ')[0], isToday ? 'today' : ''); a.href = '#' + id; $('nav').append(a);
-    const s = el('section', '', isToday ? 'today' : ''); s.id = id;
-    s.append(el('h2', date), el('div', [d['住宿'], d['人數']].filter(Boolean).join('・'), 'stay'));
+  return sheets.map((sh, i) => {
+    const d = {}, order = [];
+    trim(sh.rows).forEach(([k, v = '']) => { k = k.trim(); d[k] = v; order.push(k); });
+    const date = d['日期'] || sh.name, isToday = date.startsWith(md + ' ');
+    const s = el('section', isToday ? 'today' : '', el('h2', '', date),
+      el('div', 'stay', [d['住宿'], d['人數']].filter(Boolean).join('・')));
+    s.id = 'd' + i;
     const dl = el('dl');
-    SHOW.forEach(k => d[k] && dl.append(el('dt', k), el('dd', d[k].replace(/^\S+：\n/, ''))));
-    s.append(dl); $('days').append(s);
+    order.filter(k => !DAY_SKIP.includes(k) && d[k]).forEach(k =>
+      dl.append(el('dt', '', k), el('dd', '', ...linkify(d[k].replace(/^\S+：\n/, '')))));
+    s.append(dl);
+    return s;
   });
-  $('status').textContent = `${note}・資料更新於 ${new Date(updated).toLocaleString()}`;
-  document.querySelector('section.today')?.scrollIntoView();
+}
+
+// 通用分頁：單一儲存格的列當小標／說明，其他列連續組成表格
+function sheetView(sh) {
+  const s = el('section'); let table;
+  trim(sh.rows).forEach(r => {
+    const cells = r.filter(c => c.trim());
+    if (cells.length === 1) {
+      table = null;
+      s.append(cells[0].length < 30 ? el('h3', '', cells[0]) : el('p', 'note', ...linkify(cells[0])));
+    } else {
+      if (!table) { table = el('table'); s.append(el('div', 'scroll', table)); }
+      table.append(el('tr', '', ...r.map(c => el('td', '', ...linkify(c)))));
+    }
+  });
+  return [s];
+}
+
+function render() {
+  const sheets = data.sheets.filter(s => !HIDE.includes(s.name));
+  const days = sheets.filter(s => DAY.test(s.name));
+  tabs = [{ id: 'days', label: '行程', view: () => dayView(days), days }]
+    .concat(sheets.filter(s => !DAY.test(s.name)).map((s, i) => ({ id: 's' + i, label: s.name.replace(/估算$/, ''), view: () => sheetView(s) })));
+  const cur = tabs.find(t => '#' + t.id === location.hash.split('/')[0]) || tabs[0];
+
+  $('tabs').replaceChildren(...tabs.map(t => { const a = el('a', t === cur ? 'on' : '', t.label); a.href = '#' + t.id; return a; }));
+  $('view').replaceChildren(...cur.view());
+  $('chips').replaceChildren(...(cur.days ? [...$('view').children].map(s => {
+    const label = s.querySelector('h2').textContent.split(' ')[0];
+    const a = el('a', s.classList.contains('today') ? 'today' : '', label);
+    a.onclick = e => { e.preventDefault(); s.scrollIntoView({ behavior: 'smooth' }); };
+    a.href = '#'; return a;
+  }) : []));
+  if (cur.days) document.querySelector('section.today')?.scrollIntoView(); else scrollTo(0, 0);
+}
+addEventListener('hashchange', () => data && render());
+
+function show(d, note) {
+  data = d; render();
+  $('status').textContent = `${note}・資料更新於 ${new Date(d.updated).toLocaleString()}`;
 }
 
 // ponytail: 快取最後一份資料，在日本收訊差時離線也能看
-const cached = localStorage.getItem('trip');
-if (cached) render(JSON.parse(cached), '離線資料');
-fetch(API).then(r => r.json()).then(data => {
-  localStorage.setItem('trip', JSON.stringify(data));
-  render(data, '最新');
+const cached = localStorage.getItem('trip2');
+if (cached) show(JSON.parse(cached), '離線資料');
+fetch(API).then(r => r.json()).then(d => {
+  localStorage.setItem('trip2', JSON.stringify(d));
+  show(d, '最新');
 }).catch(() => { $('status').textContent = cached ? '離線中，顯示上次資料' : '載入失敗，請稍後再試'; });
 </script>
 </body>
