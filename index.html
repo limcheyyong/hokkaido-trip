@@ -4,14 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="light">
 <meta name="theme-color" content="#a9cbe3">
 <title>北海道行程</title>
 <style>
   /* 北海道雪景：冬日天空漸層＋雪山稜線＋飄雪，卡片是霜面玻璃；色調取自青池藍 */
   :root { --sky1:#a9cbe3; --sky2:#eaf4fa; --card:rgba(255,255,255,.72); --ink:#16324a; --mute:#5d7a92; --line:rgba(22,50,74,.12);
           --accent:#1f7fae; --today:rgba(170,222,240,.75); --glass:rgba(247,251,254,.78); --mtn:#ffffff; --mtn2:#cfe3f1; --flake:#ffffff; }
-  @media (prefers-color-scheme: dark) { :root { --sky1:#0b1a2b; --sky2:#1b3350; --card:rgba(20,38,60,.72); --ink:#e8f2fb; --mute:#9bb4ca; --line:rgba(255,255,255,.12);
-          --accent:#7cc8eb; --today:rgba(40,110,150,.6); --glass:rgba(11,26,43,.8); --mtn:#2a4766; --mtn2:#1e3754; --flake:#e8f2fb; } }
   * { box-sizing: border-box; }
   html { background:linear-gradient(var(--sky1), var(--sky2)) fixed; min-height:100%; }
   body { margin:0; min-height:100vh; font:16px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color:var(--ink); padding-bottom:calc(72px + env(safe-area-inset-bottom)); }
@@ -20,7 +19,6 @@
     background:
       linear-gradient(transparent 60%, var(--mtn) 100%),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'%3E%3Cpath d='M0 210 L140 120 L210 160 L330 60 L420 140 L520 100 L640 180 L760 70 L860 150 L980 90 L1100 160 L1200 120 V300 H0Z' fill='white' fill-opacity='.9'/%3E%3Cpath d='M0 250 L180 170 L300 220 L460 150 L600 230 L780 160 L940 230 L1080 180 L1200 220 V300 H0Z' fill='%23cfe3f1'/%3E%3C/svg%3E") bottom/100% 100% no-repeat; }
-  @media (prefers-color-scheme: dark) { body::before { opacity:.35; } }
   /* 飄雪：兩層不同大小、速度的雪點 */
   body::after { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
     background-image:
@@ -30,7 +28,7 @@
     opacity:.85; animation:snow 14s linear infinite; }
   @keyframes snow { to { background-position:60px 840px, 80px 540px; } }
   @media (prefers-reduced-motion: reduce) { body::after { animation:none; } }
-  @media (prefers-color-scheme: light) { body::after { filter:drop-shadow(0 0 1px rgba(80,130,170,.5)); } }
+  body::after { filter:drop-shadow(0 0 1px rgba(80,130,170,.5)); }
 
   .wrap { max-width:720px; margin:0 auto; padding:0 16px; }
   header { position:sticky; top:0; z-index:1; padding:14px 16px 10px; background:var(--glass); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
@@ -43,7 +41,6 @@
   #status { color:var(--mute); font-size:12px; }
   section { background:var(--card); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.55);
     border-radius:16px; padding:16px 18px; margin:14px 0; scroll-margin-top:110px; box-shadow:0 6px 24px rgba(31,90,140,.12); }
-  @media (prefers-color-scheme: dark) { section { border-color:var(--line); box-shadow:none; } }
   section.today { background:var(--today); border-color:var(--accent); }
   section.today h2::after { content:"今天"; margin-left:8px; padding:1px 8px; border-radius:999px; background:var(--accent); color:#fff; font:600 12px/1.6 system-ui, sans-serif; vertical-align:middle; }
   h2 { margin:0 0 2px; font:600 19px/1.4 "Noto Serif TC", "Songti TC", serif; }
